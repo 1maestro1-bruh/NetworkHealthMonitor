@@ -5,10 +5,8 @@ using NetworkMonitor.Server.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Подключение контроллеров и Swagger
+// 1. Подключение REST API контроллеров
 builder.Services.AddControllers();
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
 
 // 2. Регистрация SQLite базы данных (файл monitoring.db)
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -30,11 +28,17 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
 }
 
-if (app.Environment.IsDevelopment())
+// Стартовая страница проверки статуса сервера в браузере
+app.MapGet("/", () => Results.Ok(new
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+    Server = "NetworkMonitor.Server is RUNNING",
+    Endpoints = new[]
+    {
+        "http://localhost:5000/api/services/dashboard",
+        "http://localhost:5000/api/services/alerts",
+        "http://localhost:5000/api/services/1/history"
+    }
+}));
 
 app.UseAuthorization();
 app.MapControllers();

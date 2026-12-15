@@ -1,12 +1,307 @@
 ﻿<Window x:Class="NetworkMonitor.Client.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:NetworkMonitor.Client"
-        mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
-    <Grid>
+        xmlns:lvc="clr-namespace:LiveChartsCore.SkiaSharpView.WPF;assembly=LiveChartsCore.SkiaSharpView.WPF"
+        Title="Network Services Telemetry &amp; Health Monitor — Администратор"
+        Width="1320" Height="840"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BgPrimary}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="Segoe UI">
 
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <!-- 1. Шапка + KPI -->
+            <RowDefinition Height="Auto"/>
+            <!-- 2. Сетка карточек сервисов -->
+            <RowDefinition Height="*"/>
+            <!-- 3. Аналитический блок (Вкладки) -->
+        </Grid.RowDefinitions>
+
+        <!-- ==================== ЗОНА 1: HEADER & KPI SUMMARY ==================== -->
+        <StackPanel Grid.Row="0" Margin="0,0,0,18">
+            <Grid Margin="0,0,0,14">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="⚡ ЦЕНТР МОНИТОРИНГА СЕТЕВЫХ СЕРВИСОВ" 
+                               FontSize="20" FontWeight="Bold" Foreground="#F8FAFC"/>
+                    <TextBlock Text="{Binding ServerConnectionState}" 
+                               FontSize="13" Foreground="#94A3B8" VerticalAlignment="Center" Margin="20,0,0,0"/>
+                </StackPanel>
+
+                <Button Content="🔄 Опросить сейчас" 
+                        Command="{Binding RefreshAllDataCommand}"
+                        Style="{StaticResource ModernButtonStyle}"
+                        HorizontalAlignment="Right"/>
+            </Grid>
+
+            <!-- Плашки KPI -->
+            <UniformGrid Columns="5" HorizontalAlignment="Stretch">
+                <Border Style="{StaticResource DashboardCardStyle}" Margin="0,0,10,0">
+                    <StackPanel>
+                        <TextBlock Text="ВСЕГО УЗЛОВ" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                        <TextBlock Text="{Binding TotalServices}" FontSize="28" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource DashboardCardStyle}" Margin="5,0,5,0">
+                    <StackPanel>
+                        <TextBlock Text="В СЕТИ (ONLINE)" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                        <TextBlock Text="{Binding OnlineCount}" FontSize="28" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource DashboardCardStyle}" Margin="5,0,5,0">
+                    <StackPanel>
+                        <TextBlock Text="ВЫСОКИЙ ПИНГ (WARNING)" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                        <TextBlock Text="{Binding WarningCount}" FontSize="28" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource DashboardCardStyle}" Margin="5,0,5,0">
+                    <StackPanel>
+                        <TextBlock Text="НЕДОСТУПНО (OFFLINE)" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                        <TextBlock Text="{Binding OfflineCount}" FontSize="28" FontWeight="Bold" Foreground="#EF4444" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource DashboardCardStyle}" Margin="10,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="СРЕДНИЙ ОТКЛИК СЕТИ" FontSize="11" FontWeight="Bold" Foreground="#94A3B8"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Text="{Binding AvgLatency}" FontSize="28" FontWeight="Bold" Foreground="#3B82F6"/>
+                            <TextBlock Text=" мс" FontSize="16" Foreground="#94A3B8" VerticalAlignment="Bottom" Margin="4,0,0,4"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+        </StackPanel>
+
+        <!-- ==================== ЗОНА 2: ИНТЕРАКТИВНЫЕ КАРТОЧКИ СЕРВИСОВ ==================== -->
+        <StackPanel Grid.Row="1" Margin="0,0,0,18">
+            <TextBlock Text="ТЕСТИРУЕМЫЕ СЕТЕВЫЕ СЕРВИСЫ (Нажмите на карточку для фильтрации графика)" 
+                       FontSize="12" FontWeight="SemiBold" Foreground="#94A3B8" Margin="0,0,0,8"/>
+
+            <ListBox ItemsSource="{Binding Services}"
+                     SelectedItem="{Binding SelectedService, Mode=TwoWay}"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="4"/>
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0,0,12,8"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="CardBorder"
+                                            Background="#1E293B"
+                                            BorderBrush="#334155"
+                                            BorderThickness="1.5"
+                                            CornerRadius="12"
+                                            Padding="16"
+                                            Cursor="Hand">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="CardBorder" Property="BorderBrush" Value="#6366F1"/>
+                                            <Setter TargetName="CardBorder" Property="Background" Value="#243249"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="CardBorder" Property="BorderBrush" Value="#475569"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <!-- Заголовок карточки + протокол -->
+                            <Grid>
+                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                <Border Background="#0F172A" CornerRadius="6" Padding="8,2" HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding Type}" FontSize="11" FontWeight="Bold" Foreground="#3B82F6"/>
+                                </Border>
+                            </Grid>
+
+                            <TextBlock Text="{Binding Endpoint}" FontSize="12" Foreground="#94A3B8" Margin="0,4,0,12" TextTrimming="CharacterEllipsis"/>
+
+                            <!-- Крупный светящийся бейдж статуса -->
+                            <Border Background="#0F172A" CornerRadius="8" Padding="10,6" HorizontalAlignment="Left" Margin="0,0,0,12">
+                                <TextBlock Text="{Binding Status, Converter={StaticResource StatusToTextConverter}}"
+                                           Foreground="{Binding Status, Converter={StaticResource StatusToBrushConverter}}"
+                                           FontSize="13" FontWeight="Bold"/>
+                            </Border>
+
+                            <!-- Метрики: Отклик и Uptime -->
+                            <Grid>
+                                <StackPanel>
+                                    <TextBlock Text="ОТКЛИК" FontSize="10" Foreground="#94A3B8"/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding CurrentLatencyMs}" FontSize="18" FontWeight="Bold" Foreground="#F8FAFC"/>
+                                        <TextBlock Text=" мс" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel HorizontalAlignment="Right">
+                                    <TextBlock Text="UPTIME (24Ч)" FontSize="10" Foreground="#94A3B8" HorizontalAlignment="Right"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <TextBlock Text="{Binding UptimePercentage}" FontSize="18" FontWeight="Bold" Foreground="#10B981"/>
+                                        <TextBlock Text=" %" FontSize="12" Foreground="#94A3B8" VerticalAlignment="Bottom" Margin="2,0,0,2"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </StackPanel>
+
+        <!-- ==================== ЗОНА 3: АНАЛИТИЧЕСКИЙ БЛОК (ВКЛАДКИ) ==================== -->
+        <Border Grid.Row="2" Style="{StaticResource DashboardCardStyle}" Padding="14">
+            <TabControl Background="Transparent" BorderThickness="0">
+                <TabControl.Resources>
+                    <Style TargetType="TabItem">
+                        <Setter Property="Foreground" Value="#94A3B8"/>
+                        <Setter Property="FontSize" Value="13"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Padding" Value="16,8"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="TabItem">
+                                    <Border x:Name="Border" Background="#0F172A" CornerRadius="8" Margin="0,0,8,10" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter ContentSource="Header"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Border" Property="Background" Value="#6366F1"/>
+                                            <Setter Property="Foreground" Value="#F8FAFC"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </TabControl.Resources>
+
+                <!-- ВКЛАДКА 1: ГРАФИК ЗАДЕРЖЕК LIVECHARTS2 -->
+                <TabItem Header="📈 График задержек (Latency Timeline)">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Grid Grid.Row="0" Margin="4,0,4,10">
+                            <TextBlock Text="{Binding ChartTitle}" FontSize="14" FontWeight="Bold" Foreground="#F8FAFC" VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <TextBlock Text="Интервал:" Foreground="#94A3B8" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <Button Content="15 мин" Command="{Binding SetTimeWindowCommand}" CommandParameter="15" Style="{StaticResource ModernButtonStyle}" Margin="0,0,6,0" Padding="10,4"/>
+                                <Button Content="1 час" Command="{Binding SetTimeWindowCommand}" CommandParameter="60" Style="{StaticResource ModernButtonStyle}" Margin="0,0,6,0" Padding="10,4"/>
+                                <Button Content="24 часа" Command="{Binding SetTimeWindowCommand}" CommandParameter="1440" Style="{StaticResource ModernButtonStyle}" Padding="10,4"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <lvc:CartesianChart Grid.Row="1"
+                                            Series="{Binding LatencySeries}"
+                                            XAxes="{Binding XAxes}"
+                                            YAxes="{Binding YAxes}"
+                                            TooltipPosition="Top"/>
+                    </Grid>
+                </TabItem>
+
+                <!-- ВКЛАДКА 2: ЖУРНАЛ ИНЦИДЕНТОВ / ПРЕДУПРЕЖДЕНИЯ -->
+                <TabItem Header="🚨 Журнал инцидентов и предупреждений">
+                    <DataGrid ItemsSource="{Binding Alerts}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              Background="#0F172A"
+                              Foreground="#F8FAFC"
+                              RowBackground="#1E293B"
+                              AlternatingRowBackground="#172033"
+                              BorderThickness="0"
+                              GridLinesVisibility="Horizontal"
+                              HorizontalGridLinesBrush="#334155"
+                              HeadersVisibility="Column"
+                              RowHeight="36">
+                        <DataGrid.Resources>
+                            <Style TargetType="DataGridColumnHeader">
+                                <Setter Property="Background" Value="#0F172A"/>
+                                <Setter Property="Foreground" Value="#94A3B8"/>
+                                <Setter Property="FontWeight" Value="Bold"/>
+                                <Setter Property="Padding" Value="12,8"/>
+                                <Setter Property="BorderBrush" Value="#334155"/>
+                                <Setter Property="BorderThickness" Value="0,0,0,1"/>
+                            </Style>
+                        </DataGrid.Resources>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Время фиксации" Binding="{Binding Time, StringFormat=\{0:dd.MM.yyyy HH:mm:ss\}}" Width="170"/>
+                            <DataGridTextColumn Header="Сетевой узел" Binding="{Binding ServiceName}" Width="200"/>
+                            <DataGridTemplateColumn Header="Тип инцидента" Width="170">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Type}"
+                                                   Foreground="{Binding Type, Converter={StaticResource StatusToBrushConverter}}"
+                                                   FontWeight="Bold" VerticalAlignment="Center" Margin="8,0"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Подробности / Диагностика" Binding="{Binding Message}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+
+                <!-- ВКЛАДКА 3: НАСТРОЙКИ И ДОБАВЛЕНИЕ УЗЛОВ -->
+                <TabItem Header="⚙️ Управление узлами мониторинга">
+                    <StackPanel MaxWidth="620" HorizontalAlignment="Left" Margin="10">
+                        <TextBlock Text="Добавление нового сетевого сервиса в мониторинг" FontSize="16" FontWeight="Bold" Margin="0,0,0,14"/>
+
+                        <UniformGrid Columns="2" Margin="0,0,0,12">
+                            <StackPanel Margin="0,0,10,10">
+                                <TextBlock Text="Название сервиса:" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding NewServiceName}" Background="#0F172A" Foreground="#F8FAFC" BorderBrush="#334155" Padding="8"/>
+                            </StackPanel>
+
+                            <StackPanel Margin="10,0,0,10">
+                                <TextBlock Text="Протокол проверки (HTTP / TCP):" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <ComboBox ItemsSource="{Binding AvailableServiceTypes}" SelectedItem="{Binding NewServiceType}" Padding="8"/>
+                            </StackPanel>
+
+                            <StackPanel Margin="0,0,10,10">
+                                <TextBlock Text="URL или IP-адрес:" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding NewServiceUrl}" Background="#0F172A" Foreground="#F8FAFC" BorderBrush="#334155" Padding="8"/>
+                            </StackPanel>
+
+                            <StackPanel Margin="10,0,0,10">
+                                <TextBlock Text="Порт:" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding NewServicePort}" Background="#0F172A" Foreground="#F8FAFC" BorderBrush="#334155" Padding="8"/>
+                            </StackPanel>
+
+                            <StackPanel Margin="0,0,10,10">
+                                <TextBlock Text="Порог предупреждения (мс):" Foreground="#94A3B8" Margin="0,0,0,4"/>
+                                <TextBox Text="{Binding NewServiceThreshold}" Background="#0F172A" Foreground="#F8FAFC" BorderBrush="#334155" Padding="8"/>
+                            </StackPanel>
+                        </UniformGrid>
+
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="➕ Добавить узел в систему" Command="{Binding AddNewServiceCommand}" Style="{StaticResource ModernButtonStyle}"/>
+                            <TextBlock Text="{Binding FormStatusMessage}" VerticalAlignment="Center" Margin="16,0,0,0" FontWeight="SemiBold" Foreground="#10B981"/>
+                        </StackPanel>
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
+        </Border>
     </Grid>
 </Window>
